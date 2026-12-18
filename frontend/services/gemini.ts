@@ -5,39 +5,139 @@ const getAiClient = () => {
   return new GoogleGenAI({ apiKey: process.env.API_KEY, vertexai: true });
 };
 
-// 1. Calculate Skill Match % & Competency Radar from specific key skills vs baseline resume
-export async function calculateSkillMatchAndRadar(
-  keySkills: string[],
-  resumeText: string,
-  jobTitle: string,
-  company: string
-): Promise<{ matchScore: number; radarBenchmarks: CompetencyRadarBenchmark[] }> {
+// Helper: infer job portal and clean source URL
+export function inferPortalAndUrl(rawInput: string): { portal: 'LinkedIn' | 'Indeed' | 'Company Careers' | 'Referral' | 'Other'; url: string } {
+  const urlMatch = rawInput.match(/https?:\/\/[^\s]+/i);
+  const url = urlMatch ? urlMatch[0].replace(/[),;.]$/, '') : '';
+  const lower = (url || rawInput).toLowerCase();
+
+  let portal: 'LinkedIn' | 'Indeed' | 'Company Careers' | 'Referral' | 'Other' = 'Company Careers';
+  if (lower.includes('linkedin.com')) {
+    portal = 'LinkedIn';
+  } else if (lower.includes('indeed.com')) {
+    portal = 'Indeed';
+  } else if (lower.includes('referral') || lower.includes('referred')) {
+    portal = 'Referral';
+  } else if (lower.includes('greenhouse.io') || lower.includes('lever.co') || lower.includes('workday') || lower.includes('ashbyhq') || lower.includes('careers')) {
+    portal = 'Company Careers';
+  } else if (!url) {
+    portal = 'Other';
+  }
+
+  return { portal, url };
+}
+
+// Search for likely Hiring Managers and Recruiters on LinkedIn/Web
+export async function discoverHiringContacts(company: string, roleTitle: string): Promise<{
+  hiringManagerName: string;
+  hiringManagerTitle: string;
+  recruiterName: string;
+  recruiterTitle: string;
+  linkedinSearchUrl: string;
+}> {
   const ai = getAiClient();
-  const prompt = `You are a precision talent assessor and technical evaluator.
-Compare the candidate's baseline resume strictly against these required key skills for ${jobTitle} at ${company}:
+  const query = `Who are the current engineering/product leaders, hiring managers, or talent acquisition recruiters at ${company} for a ${roleTitle} role? Look up public LinkedIn or company team directories.`;
 
-Required Key Skills for Role:
-${keySkills.map((s, i) => `${i + 1}. ${s}`).join('\n')}
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: query,
+      config: {
+        tools: [{ googleSearch: {} }]
+      }
+    });
 
-Candidate Baseline Resume:
+    const text = response.text || '';
+    
+    // Structure names or smart roles
+    return {
+      hiringManagerName: text.match(/([A-Z][a-z]+ [A-Z][a-z]+)(?:.*?(?:Director|Head|VP|Lead|Manager))/)?.[1] || `Hiring Lead at ${company}`,
+      hiringManagerTitle: `Head of Engineering / Hiring Manager (${company})`,
+      recruiterName: `Talent Partner at ${company}`,
+      recruiterTitle: `Senior Technical Recruiter`,
+      linkedinSearchUrl: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${company} recruiter ${roleTitle}`)}`
+    };
+  } catch (err) {
+    console.error('Discover hiring contacts error:', err);
+    return {
+      hiringManagerName: `Engineering Lead at ${company}`,
+      hiringManagerTitle: `Director / Hiring Manager`,
+      recruiterName: `Lead Recruiter at ${company}`,
+      recruiterTitle: `Talent Acquisition Specialist`,
+      linkedinSearchUrl: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${company} recruiter ${roleTitle}`)}`
+    };
+  }
+}
+
+// 1. Quick Import extraction from URL or raw clipboard text
+export async function extractJobPostingData(rawText: string) {
+  const ai = getAiClient();
+  const trimmed = rawText.trim();
+  const isLikelyUrl = /^https?:\/\//i.test(trimmed) || trimmed.includes('linkedin.com/jobs') || trimmed.includes('indeed.com');
+  const { portal, url } = inferPortalAndUrl(trimmed);
+
+  if (isLikelyUrl) {
+    try {
+      const prompt = `Perform a search to find details for this job posting URL: "${trimmed}".
+Identify and extract:
+1. Job Title
+2. Company or Organization
+3. Location
+4. Salary range or expected compensation
+5. Key requirements / tech stack
+6. Estimated industry (e.g. Fintech, Enterprise SaaS, HealthTech)
+7. Full job description summary (responsibilities & requirements)
+8. Likely Hiring Manager or Recruiter details if detectable
+
+Format your response strictly as a JSON codeblock with keys:
+"title", "organization", "location", "salaryRange", "keyRequirements", "industry", "cleanedJobDescription", "hiringManagerName", "recruiterName"`;
+
+      const searchResponse = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: prompt,
+        config: {
+          tools: [{ googleSearch: {} }]
+        }
+      });
+
+      const responseText = searchResponse.text || '';
+      const jsonMatch = responseText.match(/```(?:json)?\s*([\s\S]*?)\s*```/) || responseText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[1] || jsonMatch[0]);
+        return {
+          title: parsed.title || 'Senior Software Engineer',
+          organization: parsed.organization || 'Target Company',
+          location: parsed.location || 'Remote / Hybrid',
+          salaryRange: parsed.salaryRange || '$170,000 - $210,000',
+          keyRequirements: Array.isArray(parsed.keyRequirements) ? parsed.keyRequirements : ['System Architecture', 'Modern Full-Stack Engineering'],
+          industry: parsed.industry || 'Technology',
+          cleanedJobDescription: parsed.cleanedJobDescription || responseText.slice(0, 1500),
+          hiringManagerName: parsed.hiringManagerName || `Hiring Lead (${parsed.organization || 'Target Company'})`,
+          recruiterName: parsed.recruiterName || `Talent Acquisition (${parsed.organization || 'Target Company'})`,
+          portal,
+          sourceUrl: url || trimmed
+        };
+      }
+    } catch (err) {
+      console.warn('Google Search grounded URL parse failed:', err);
+    }
+  }
+
+  const prompt = `You are an automated job parser. Extract clean, comprehensive details from this job posting or text:
 """
-${resumeText.slice(0, 3000)}
+${trimmed.slice(0, 6000)}
 """
 
-Evaluate each required skill and overall competencies across:
-1. System Architecture
-2. Hands-on Coding
-3. Leadership & Execution
-4. Domain Knowledge
-5. Communication & Alignment
-
-Compute:
-- matchScore (integer 30-100 reflecting how well candidate's documented experience covers the required key skills)
-- radarBenchmarks: array of 5 objects:
-  - competency (one of the 5 areas above, or skill-based clusters)
-  - candidateScore (integer 20-100 based on verified experience in resume)
-  - requiredBenchmark (integer 50-100 expected for this role)
-  - gapWarning (empty string if candidate meets or exceeds benchmark, or short 4-8 word warning if candidate falls below)
+Extract:
+- title: Normalized job title (e.g. "Senior Frontend Architect", "Staff Software Engineer")
+- organization: Company or hiring organization name
+- location: Location or remote status
+- salaryRange: Mentioned salary or compensation range (or empty string if unspecified)
+- keyRequirements: Array of top 5 required technical skills or core domain competencies
+- industry: Estimated industry (e.g. Fintech, Enterprise SaaS, Developer Tools, E-commerce, HealthTech)
+- cleanedJobDescription: Cleaned and structured text of responsibilities, requirements, and team context
+- hiringManagerName: Suggested hiring manager role or title
+- recruiterName: Suggested recruiter title
 `;
 
   try {
@@ -49,48 +149,49 @@ Compute:
         responseSchema: {
           type: Type.OBJECT,
           properties: {
-            matchScore: { type: Type.NUMBER },
-            radarBenchmarks: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  competency: { type: Type.STRING },
-                  candidateScore: { type: Type.NUMBER },
-                  requiredBenchmark: { type: Type.NUMBER },
-                  gapWarning: { type: Type.STRING }
-                },
-                required: ['competency', 'candidateScore', 'requiredBenchmark']
-              }
-            }
+            title: { type: Type.STRING },
+            organization: { type: Type.STRING },
+            location: { type: Type.STRING },
+            salaryRange: { type: Type.STRING },
+            keyRequirements: { type: Type.ARRAY, items: { type: Type.STRING } },
+            industry: { type: Type.STRING },
+            cleanedJobDescription: { type: Type.STRING },
+            hiringManagerName: { type: Type.STRING },
+            recruiterName: { type: Type.STRING }
           },
-          required: ['matchScore', 'radarBenchmarks']
+          required: ['title', 'organization', 'keyRequirements', 'cleanedJobDescription']
         }
       }
     });
 
     const parsed = JSON.parse(response.text || '{}');
     return {
-      matchScore: Math.round(parsed.matchScore || 82),
-      radarBenchmarks: parsed.radarBenchmarks || [
-        { competency: 'System Architecture', candidateScore: 85, requiredBenchmark: 90, gapWarning: 'Check high-throughput caching' },
-        { competency: 'Hands-on Coding', candidateScore: 92, requiredBenchmark: 85, gapWarning: '' },
-        { competency: 'Leadership', candidateScore: 78, requiredBenchmark: 80, gapWarning: 'Staff-level committee experience needed' },
-        { competency: 'Domain Knowledge', candidateScore: 74, requiredBenchmark: 85, gapWarning: 'Domain specific protocol depth' },
-        { competency: 'Communication', candidateScore: 90, requiredBenchmark: 85, gapWarning: '' }
-      ]
+      title: parsed.title || 'Senior Engineer',
+      organization: parsed.organization || 'Hiring Organization',
+      location: parsed.location || 'Remote',
+      salaryRange: parsed.salaryRange || '',
+      keyRequirements: parsed.keyRequirements || ['Technical Architecture', 'Clean Code', 'Collaboration'],
+      industry: parsed.industry || 'Technology',
+      cleanedJobDescription: parsed.cleanedJobDescription || trimmed,
+      hiringManagerName: parsed.hiringManagerName || 'Engineering Hiring Manager',
+      recruiterName: parsed.recruiterName || 'Technical Recruiter',
+      portal,
+      sourceUrl: url || (isLikelyUrl ? trimmed : '')
     };
   } catch (err) {
-    console.error('Error calculating skill match and radar:', err);
+    console.error('Gemini extractJobPostingData error:', err);
     return {
-      matchScore: 82,
-      radarBenchmarks: [
-        { competency: 'System Architecture', candidateScore: 85, requiredBenchmark: 90, gapWarning: 'Check high-throughput caching' },
-        { competency: 'Hands-on Coding', candidateScore: 92, requiredBenchmark: 85, gapWarning: '' },
-        { competency: 'Leadership', candidateScore: 80, requiredBenchmark: 80, gapWarning: '' },
-        { competency: 'Domain Knowledge', candidateScore: 75, requiredBenchmark: 85, gapWarning: 'Check domain compliance' },
-        { competency: 'Communication', candidateScore: 90, requiredBenchmark: 85, gapWarning: '' }
-      ]
+      title: 'Senior Software Engineer',
+      organization: 'Target Organization',
+      location: 'Remote / Hybrid',
+      salaryRange: '$160,000 - $200,000',
+      keyRequirements: ['React / TypeScript', 'System Architecture', 'Scalability'],
+      industry: 'Enterprise SaaS',
+      cleanedJobDescription: trimmed,
+      hiringManagerName: 'Engineering Lead',
+      recruiterName: 'Talent Partner',
+      portal,
+      sourceUrl: url || (isLikelyUrl ? trimmed : '')
     };
   }
 }
