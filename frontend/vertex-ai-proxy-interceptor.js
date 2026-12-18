@@ -82,7 +82,7 @@
         ...new Set([
           ...requestedProtocols.filter((p) => !String(p).startsWith('vertex-proxy-auth.')),
           'vertex-proxy',
-          'vertex-proxy-auth.ZXVUUWZsOUVjbXpSVE9mVFVlVEl2MkJYQ1JjTXN4b2Q',
+          'vertex-proxy-auth.VGUzOU5vLUt4MWRZQzE0WlRBd3JscWN1Z1NWQnpMOS0',
         ]),
       ];
       return new originalWebSocket(proxyUrl, wsProtocols);
@@ -121,7 +121,7 @@
           headers: {
             'Content-Type': 'application/json',
             // Add a random header to identify these proxied requests on the Node.js backend.
-            'X-App-Proxy': 'euTQfl9EcmzRTOfTUeTIv2BXCRcMsxod',
+            'X-App-Proxy': 'Te39No-Kx1dYC14ZTAwrlqcugSVBzL9-',
           },
           body: JSON.stringify(requestDetails),
         };
