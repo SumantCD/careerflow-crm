@@ -1,2 +1,11 @@
-# careerflow-crm
-An enterprise-grade Job Application CRM for Web &amp; Android/Mobile with end-to-end pipeline tracking, AI resume customization with Google Docs workflow, interactive voice mock interview simulator, SLA monitoring, and cross-application lessons learned memory.
+# CareerFlow CRM
+
+Enterprise-grade Job Application CRM with AI Pipeline, Google Workspace integrations, and Voice Mock Coach.
+
+## Features
+- Direct in-browser GitHub Sync via GitHub REST API
+- 5-Stage Kanban Pipeline with dynamic SLA color badges
+- Google Docs tailored resume creator with ATS keyword checks
+- Spoken audio mock interview simulator with STAR delivery scoring
+- Google Calendar, Gmail thread checker, and Google Sheets exports
+- Cloud Firestore real-time synchronization
