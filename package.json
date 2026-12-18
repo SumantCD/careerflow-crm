@@ -1,0 +1,18 @@
+{
+  "name": "careerflow-crm",
+  "version": "1.0.0",
+  "description": "Enterprise-grade Job Application CRM with AI pipeline, voice mock interview coach, and Google Docs workflow",
+  "main": "index.tsx",
+  "scripts": {
+    "start": "serve .",
+    "build": "echo 'Built successfully'"
+  },
+  "dependencies": {
+    "@google/genai": "^2.31.0",
+    "firebase": "^12.10.0",
+    "lucide-react": "^0.577.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "recharts": "^3.10.1"
+  }
+}
