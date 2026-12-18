@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { JobApplication, Contact, ContactNote } from '../types';
-import { X, MessageSquare, Plus, Trash2, Edit3, Check, UserCheck, Building2, Mail, Linkedin, ArrowLeft } from 'lucide-react';
+import { X, MessageSquare, Plus, Trash2, Edit3, Check, UserCheck, Building2, Mail, Linkedin } from 'lucide-react';
 
 interface ContactNotesModalProps {
   job: JobApplication;
   contacts: Contact[];
   onClose: () => void;
-  onBackToStageTile?: () => void;
   onSaveJobNotes: (jobId: string, updatedNotes: ContactNote[]) => void;
   onUpdateContactNotes: (contactId: string, updatedNotes: ContactNote[]) => void;
   onLinkContactToJob: (jobId: string, contactId: string) => void;
@@ -16,7 +15,6 @@ export const ContactNotesModal: React.FC<ContactNotesModalProps> = ({
   job,
   contacts,
   onClose,
-  onBackToStageTile,
   onSaveJobNotes,
   onUpdateContactNotes,
   onLinkContactToJob
@@ -88,29 +86,17 @@ export const ContactNotesModal: React.FC<ContactNotesModalProps> = ({
         
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-          <div className="flex items-center gap-3">
-            {onBackToStageTile && (
-              <button
-                type="button"
-                onClick={onBackToStageTile}
-                className="p-1.5 rounded-lg bg-white hover:bg-slate-200 text-slate-700 border border-slate-300 transition-colors shadow-sm"
-                title="Back to Role Stage Tile"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </button>
-            )}
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-indigo-100 text-indigo-700">
-                <MessageSquare className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-bold text-base text-slate-900">
-                  Contact & Interaction Notes
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {job.title} at <strong>{job.organization}</strong>
-                </p>
-              </div>
+          <div className="flex items-center gap-2">
+            <div className="p-2 rounded-xl bg-indigo-100 text-indigo-700">
+              <MessageSquare className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-bold text-base text-slate-900">
+                Contact & Interaction Notes
+              </h3>
+              <p className="text-xs text-slate-500">
+                {job.title} at <strong>{job.organization}</strong>
+              </p>
             </div>
           </div>
           <button onClick={onClose} className="p-1.5 text-slate-400 hover:bg-slate-100 rounded-lg">
@@ -236,19 +222,7 @@ export const ContactNotesModal: React.FC<ContactNotesModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="pt-3 mt-3 border-t flex items-center justify-between">
-          <div>
-            {onBackToStageTile && (
-              <button
-                type="button"
-                onClick={onBackToStageTile}
-                className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1 shadow-sm"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back to Stage Tile</span>
-              </button>
-            )}
-          </div>
+        <div className="pt-3 mt-3 border-t flex justify-end">
           <button
             onClick={onClose}
             className="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-semibold text-slate-700"
