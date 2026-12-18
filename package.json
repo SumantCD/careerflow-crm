@@ -1,33 +1,12 @@
 {
   "name": "careerflow-crm",
-  "version": "1.0.0",
-  "description": "Enterprise-grade Job Application CRM with AI pipeline, voice mock interview coach, and Google Docs workflow",
-  "main": "index.tsx",
+  "workspaces": ["frontend", "backend"], 
   "scripts": {
-    "dev": "vite",
-    "start": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
-  },
-  "dependencies": {
-    "@google/genai": "^2.31.0",
-    "firebase": "^12.10.0",
-    "lucide-react": "^0.577.0",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
-    "recharts": "^3.10.1"
+    "dev-frontend": "npm run dev --prefix frontend",
+    "dev-backend": "npm run dev --prefix backend",
+    "dev": "concurrently \"npm run dev-frontend\" \"npm run dev-backend\""
   },
   "devDependencies": {
-    "vite": "^6.0.0"
-  },
-  "keywords": [
-    "careerflow",
-    "crm",
-    "job-tracker",
-    "gemini-ai",
-    "interview-prep",
-    "react"
-  ],
-  "author": "CareerFlow CRM",
-  "license": "MIT"
+    "concurrently": "latest"
+  }
 }
