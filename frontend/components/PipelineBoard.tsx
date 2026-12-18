@@ -15,12 +15,12 @@ import {
   FileEdit, 
   GraduationCap, 
   Calendar, 
+  Mail, 
   FileSpreadsheet, 
-  GripVertical, 
-  AlertTriangle,
-  Search,
-  FileText,
-  Check
+  GripVertical,
+  UserCheck,
+  MessageSquare,
+  AlertTriangle
 } from 'lucide-react';
 
 interface PipelineBoardProps {
@@ -36,13 +36,12 @@ interface PipelineBoardProps {
   onExportToGoogleSheets: (job: JobApplication) => void;
   onAddToGoogleCalendar: (job: JobApplication, type: 'followup' | 'interview') => void;
   onEditContactNotes: (job: JobApplication) => void;
-  onOpenReviewMatch?: (job: JobApplication) => void;
 }
 
 const STAGES: { key: PipelineStage; label: string; description: string; color: string }[] = [
   { key: 'intake', label: '1. Intake & Search', description: 'Matched JDs, priority & radar', color: 'border-blue-400 bg-blue-50/40' },
   { key: 'customize', label: '2. Customize (Docs)', description: 'Google Docs & ATS keyword check', color: 'border-amber-400 bg-amber-50/40' },
-  { key: 'submitted', label: '3. Submitted & Outreach', description: '20-word snaps & outreach sync', color: 'border-indigo-400 bg-indigo-50/40' },
+  { key: 'submitted', label: '3. Submitted & Outreach', description: '20-word snaps & Gmail reply sync', color: 'border-indigo-400 bg-indigo-50/40' },
   { key: 'interview', label: '4. Interview & Voice Mock', description: 'Voice STAR drills & Sheets matrix', color: 'border-purple-400 bg-purple-50/40' },
   { key: 'closed', label: '5. Close & Post-Mortem', description: 'Offer comp breakdown & learnings', color: 'border-emerald-400 bg-emerald-50/40' },
 ];
@@ -59,8 +58,7 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
   onCheckGmailReplies,
   onExportToGoogleSheets,
   onAddToGoogleCalendar,
-  onEditContactNotes,
-  onOpenReviewMatch
+  onEditContactNotes
 }) => {
   const [draggedJobId, setDraggedJobId] = useState<string | null>(null);
   const [dragOverStage, setDragOverStage] = useState<PipelineStage | null>(null);
@@ -86,122 +84,61 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
     }
   };
 
-  // Date formatting helper: dd mmm yy (e.g. 18 Dec 24)
-  const formatDateDdMmmYy = (isoString?: string) => {
-    if (!isoString) return '';
-    const date = new Date(isoString);
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = date.toLocaleString('en-US', { month: 'short' });
-    const year = String(date.getFullYear()).slice(-2);
-    return `${day} ${month} ${year}`;
-  };
+  // Helper to compute SLA badge
+  const renderSlaBadge = (job: JobApplication) => {
+    let colorClass = 'bg-emerald-100 text-emerald-800 border-emerald-300';
+    let label = 'SLA Normal';
 
-  // Horizontal Color-Coded Progress Bar:
-  // In Interview or Closed stage: displays just a green tick.
-  // In active stages: displays the bar and just the exact days (e.g. 0d, 3d, 6d) without '/ 9d+'.
-  const renderElapsedTimeProgressBar = (job: JobApplication) => {
     if (job.stage === 'interview' || job.stage === 'closed') {
       return (
-        <div className="flex items-center gap-1 py-0.5" title="SLA Cleared">
-          <div className="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center border border-emerald-300">
-            <Check className="w-3.5 h-3.5 text-emerald-600 stroke-[3]" />
-          </div>
-        </div>
+        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200">
+          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+          SLA Cleared
+        </span>
       );
     }
 
-    const elapsedDays = typeof job.slaDaysIntakeToSubmit === 'number' 
-      ? job.slaDaysIntakeToSubmit 
-      : Math.max(0, Math.floor((Date.now() - new Date(job.intakeDate).getTime()) / (1000 * 60 * 60 * 24)));
-
-    // Fill percent on 0-9+ days scale (max 9 days = 100%)
-    const clampedDays = Math.min(Math.max(elapsedDays, 0), 9);
-    const percentWidth = Math.max(Math.round((clampedDays / 9) * 100), 12);
-
-    let barColor = 'bg-emerald-500';
-    let trackBg = 'bg-emerald-100';
-    let textColor = 'text-emerald-700';
-
-    if (elapsedDays >= 5) {
-      barColor = 'bg-rose-500 animate-pulse';
-      trackBg = 'bg-rose-100';
-      textColor = 'text-rose-700 font-extrabold';
-    } else if (elapsedDays >= 2) {
-      barColor = 'bg-amber-500';
-      trackBg = 'bg-amber-100';
-      textColor = 'text-amber-800 font-bold';
+    if (job.slaStatus === 'red') {
+      colorClass = 'bg-rose-100 text-rose-800 border-rose-300 animate-pulse';
+      label = `SLA Breached (>5d)`;
+    } else if (job.slaStatus === 'yellow') {
+      colorClass = 'bg-amber-100 text-amber-800 border-amber-300';
+      label = `SLA Warning (2-5d)`;
+    } else {
+      label = `SLA Normal (≤2d)`;
     }
 
     return (
-      <div className="flex items-center gap-2 py-0.5" title={`Elapsed Intake to Submission: ${elapsedDays} days`}>
-        <div className={`w-16 sm:w-20 h-2 rounded-full ${trackBg} overflow-hidden p-0.5 flex items-center`}>
-          <div
-            className={`h-full ${barColor} rounded-full transition-all duration-300`}
-            style={{ width: `${percentWidth}%` }}
-          />
-        </div>
-        <span className={`text-[10px] font-semibold ${textColor}`}>
-          {elapsedDays}d
-        </span>
-      </div>
+      <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border ${colorClass}`}>
+        <Clock className="w-3 h-3" />
+        {label}
+      </span>
     );
   };
 
-  // Helper to compute card styling: Stage 3 dynamic background based on Networking Status
-  const getCardBackgroundStyle = (job: JobApplication) => {
-    if (job.stage === 'submitted') {
-      if (job.networkingStatus === 'outreach_sent') {
-        return 'bg-blue-50/80 border-blue-200 hover:border-blue-400';
-      }
-      if (job.networkingStatus === 'replied') {
-        return 'bg-emerald-50/80 border-emerald-200 hover:border-emerald-400';
-      }
-      if (job.networkingStatus === 'referral_secured') {
-        return 'bg-amber-50/90 border-amber-300 ring-1 ring-amber-200 hover:border-amber-400';
-      }
-    }
-    return 'bg-white border-slate-200 hover:border-indigo-400';
-  };
-
-  // Helper to indicate networking status (WITHOUT the word "Networking:")
+  // Helper to indicate networking status
   const renderNetworkingTag = (status: NetworkingStatus) => {
     if (status === 'no_contact') {
       return (
         <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
           <UserX className="w-3 h-3 text-rose-500" />
-          No Contact
+          No Contact / Silent
         </span>
       );
     }
     if (status === 'replied') {
       return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">
-          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-          Replied & Conversing
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+          <Mail className="w-3 h-3 text-blue-600" />
+          Email Replied!
         </span>
       );
     }
     if (status === 'referral_secured') {
       return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-100/90 text-amber-900 border border-amber-300">
-          <CheckCircle2 className="w-3 h-3 text-amber-600" />
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
           Referral Secured
-        </span>
-      );
-    }
-    if (status === 'outreach_sent') {
-      return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200">
-          <Send className="w-3 h-3 text-blue-600" />
-          Outreach Sent
-        </span>
-      );
-    }
-    if (status === 'contact_identified') {
-      return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
-          <Send className="w-3 h-3 text-amber-600" />
-          Contact Identified
         </span>
       );
     }
@@ -267,11 +204,11 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
                   </div>
                 ) : (
                   stageApps.map((job) => {
-                    const isPostSubmission = job.stage === 'submitted' || job.stage === 'interview' || job.stage === 'closed';
-                    const dateLabel = isPostSubmission ? 'Applied' : 'Intake';
-                    const dateValue = isPostSubmission && job.submittedDate 
-                      ? formatDateDdMmmYy(job.submittedDate) 
-                      : formatDateDdMmmYy(job.intakeDate);
+                    // Find linked contact for this application
+                    const linkedContact = contacts.find(
+                      (c) => c.id === job.associatedContactId || c.id === job.hiringManagerId
+                    );
+                    const notesCount = (job.contactNotes || []).length + (linkedContact?.notesList || []).length;
 
                     return (
                       <div
@@ -279,127 +216,124 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
                         draggable
                         onDragStart={(e) => { e.dataTransfer.setData('text/plain', job.id); setDraggedJobId(job.id); }}
                         onClick={() => onSelectJob(job)}
-                        className={`group rounded-xl p-3.5 shadow-sm hover:shadow-md border transition-all cursor-grab active:cursor-grabbing relative select-none ${
-                          getCardBackgroundStyle(job)
-                        } ${
+                        className={`group bg-white rounded-xl p-3.5 shadow-sm hover:shadow-md border border-slate-200 hover:border-indigo-400 transition-all cursor-grab active:cursor-grabbing relative select-none ${
                           job.slaStatus === 'red' && job.stage !== 'interview' && job.stage !== 'closed' ? 'ring-1 ring-rose-400' : ''
                         }`}
                       >
-                        {/* Top Bar: Drag Handle, Platform and Priority */}
+                        {/* Drag Handle & Top Badges */}
                         <div className="flex items-center justify-between gap-1 mb-2">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1">
                             <GripVertical className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-500" />
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/80 border border-slate-200/80 text-slate-600">
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                               {job.jobPortal}
                             </span>
                           </div>
 
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                              job.priority === 'urgent'
-                                ? 'bg-purple-100 text-purple-700'
-                                : job.priority === 'high'
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-slate-100 text-slate-600'
-                            }`}
-                          >
-                            {job.priority}
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {/* Priority */}
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                                job.priority === 'urgent'
+                                  ? 'bg-purple-100 text-purple-700'
+                                  : job.priority === 'high'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-slate-100 text-slate-600'
+                              }`}
+                            >
+                              {job.priority}
+                            </span>
+
+                            {/* Match Score */}
+                            <span className="text-[11px] font-extrabold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">
+                              {job.matchScore}%
+                            </span>
+                          </div>
                         </div>
 
-                        {/* Job Title: full text without truncation */}
-                        <h4 className="font-bold text-sm text-slate-900 leading-snug group-hover:text-indigo-600 transition-colors">
+                        {/* Job Title & Company */}
+                        <h4 className="font-bold text-sm text-slate-900 line-clamp-1 group-hover:text-indigo-600 transition-colors">
                           {job.title}
                         </h4>
+                        <p className="text-xs text-slate-600 flex items-center gap-1 mt-0.5 font-medium">
+                          <Building2 className="w-3 h-3 text-slate-400" />
+                          {job.organization}
+                        </p>
 
-                        {/* Organization & Match % paired together right after Job Title */}
-                        <div className="flex items-center justify-between gap-2 mt-1.5 pt-0.5">
-                          <p className="text-xs text-slate-600 flex items-center gap-1 font-semibold truncate">
-                            <Building2 className="w-3 h-3 text-slate-400 shrink-0" />
-                            <span className="truncate">{job.organization}</span>
-                          </p>
+                        {/* Associated Contact Row on Tile */}
+                        <div 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEditContactNotes(job);
+                          }}
+                          className="mt-2.5 p-2 bg-slate-50 hover:bg-slate-100/80 rounded-lg border border-slate-200/80 flex items-center justify-between gap-2 text-xs transition-colors"
+                          title="Click to view or update contact notes"
+                        >
+                          <div className="flex items-center gap-1.5 truncate">
+                            <UserCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                            <span className="font-semibold text-slate-800 truncate">
+                              {linkedContact ? linkedContact.name : job.hiringManagerName || 'Add Contact'}
+                            </span>
+                          </div>
 
-                          <span className="text-[11px] font-extrabold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 shrink-0">
-                            {job.matchScore}% Match
-                          </span>
+                          <div className="flex items-center gap-1 text-slate-500 font-bold shrink-0 text-[11px]">
+                            <MessageSquare className="w-3 h-3 text-slate-400" />
+                            <span>{notesCount}</span>
+                          </div>
                         </div>
 
-                        {/* Color-Coded Progress Bar (or green tick if cleared) & Date Line */}
+                        {/* SLA Alert Line */}
                         <div className="mt-2.5 flex items-center justify-between gap-1">
-                          {renderElapsedTimeProgressBar(job)}
-                          <span className="text-[10px] font-medium text-slate-500 shrink-0" title={`${dateLabel} Date`}>
-                            {dateLabel}: {dateValue}
+                          {renderSlaBadge(job)}
+                          <span className="text-[10px] text-slate-400">
+                            {new Date(job.intakeDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                           </span>
                         </div>
 
-                        {/* Status tag without 'Networking:' word */}
+                        {/* Networking indicator */}
                         <div className="mt-2">
                           {renderNetworkingTag(job.networkingStatus)}
                         </div>
 
                         {/* Stage Specific Action Shortcuts */}
                         <div className="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">
-                          {/* Stage 1: Review Match */}
                           {stage.key === 'intake' && (
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (onOpenReviewMatch) {
-                                  onOpenReviewMatch(job);
-                                } else {
-                                  onSelectJob(job);
-                                }
+                                onOpenTailor(job);
                               }}
-                              className="flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-md transition-colors"
+                              className="flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2 py-1 rounded-md transition-colors"
                             >
-                              <Search className="w-3 h-3" />
-                              Review Match
+                              <FileEdit className="w-3 h-3" />
+                              Customize Docs
                             </button>
                           )}
 
-                          {/* Stage 2: Customize Profile with Google Doc icon placed immediately adjacent */}
                           {stage.key === 'customize' && (
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onOpenTailor(job);
-                                }}
-                                className="flex items-center gap-1 text-xs font-semibold text-amber-800 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 rounded-md transition-colors border border-amber-200/60"
-                              >
-                                <FileEdit className="w-3 h-3" />
-                                Customize Profile
-                              </button>
-
-                              {/* Google Doc Icon placed immediately beside Customize Profile */}
-                              <button
-                                type="button"
-                                title="Open tailored Google Doc directly"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  const docUrl = job.tailoredGoogleDocUrl || 'https://docs.google.com/document/create';
-                                  window.open(docUrl, '_blank');
-                                }}
-                                className="p-1 rounded-md bg-white hover:bg-indigo-50 text-indigo-600 border border-slate-200 flex items-center justify-center transition-colors"
-                              >
-                                <FileText className="w-3.5 h-3.5 text-indigo-600" />
-                              </button>
-                            </div>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenTailor(job);
+                              }}
+                              className="flex items-center gap-1 text-xs font-semibold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 px-2 py-1 rounded-md transition-colors"
+                            >
+                              <FileEdit className="w-3 h-3" />
+                              ATS Check
+                            </button>
                           )}
 
-                          {/* Stage 3: Submit & Network (Without Gmail icon) */}
                           {stage.key === 'submitted' && (
                             <div className="flex items-center gap-1">
                               <button
-                                title="Open Submission & Outreach Hub"
+                                title="Check Gmail for replies from logged contacts"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  onOpenOutreach(job);
+                                  onCheckGmailReplies(job);
                                 }}
-                                className="flex items-center gap-1 text-xs font-semibold text-blue-800 bg-blue-100 hover:bg-blue-200/80 px-2.5 py-1 rounded-md transition-colors"
+                                className="flex items-center gap-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded-md"
                               >
-                                <Send className="w-3 h-3" />
-                                Submit & Network
+                                <Mail className="w-3 h-3" />
+                                Check Gmail
                               </button>
                               <button
                                 title="Add Weekly Follow-Up to Google Calendar"
@@ -407,14 +341,13 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
                                   e.stopPropagation();
                                   onAddToGoogleCalendar(job, 'followup');
                                 }}
-                                className="p-1 rounded-md bg-white hover:bg-slate-100 text-indigo-600 border border-slate-200"
+                                className="flex items-center gap-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 px-1.5 py-1 rounded-md"
                               >
-                                <Calendar className="w-3.5 h-3.5" />
+                                <Calendar className="w-3 h-3 text-indigo-600" />
                               </button>
                             </div>
                           )}
 
-                          {/* Stage 4: Prep with Voice */}
                           {stage.key === 'interview' && (
                             <div className="flex items-center gap-1">
                               <button
@@ -422,10 +355,10 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
                                   e.stopPropagation();
                                   onOpenInterview(job);
                                 }}
-                                className="flex items-center gap-1 text-xs font-semibold text-purple-700 hover:text-purple-800 bg-purple-50 hover:bg-purple-100 px-2.5 py-1 rounded-md transition-colors border border-purple-200/60"
+                                className="flex items-center gap-1 text-xs font-semibold text-purple-600 hover:text-purple-700 bg-purple-50 hover:bg-purple-100 px-2 py-1 rounded-md transition-colors"
                               >
                                 <GraduationCap className="w-3 h-3" />
-                                Prep with Voice
+                                Voice Mock
                               </button>
                               <button
                                 title="Export STAR Stories to Google Sheets"
@@ -433,9 +366,9 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
                                   e.stopPropagation();
                                   onExportToGoogleSheets(job);
                                 }}
-                                className="p-1 rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/60"
+                                className="flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-1.5 py-1 rounded-md"
                               >
-                                <FileSpreadsheet className="w-3.5 h-3.5" />
+                                <FileSpreadsheet className="w-3 h-3" />
                               </button>
                             </div>
                           )}
