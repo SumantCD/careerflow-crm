@@ -1,0 +1,7 @@
+{
+  "name": "CareerFlow CRM",
+  "description": "Enterprise-grade Job Application CRM for Web & Mobile with end-to-end pipeline tracking, AI resume customization with Google Docs workflow, voice mock interview coaching, SLA monitoring, and cross-application lessons learned memory.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
