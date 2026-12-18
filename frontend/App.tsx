@@ -225,6 +225,7 @@ export default function App() {
             const list = snapshot.docs.map((d) => d.data() as JobApplication);
             setApplications(list.map(recalculateSla));
           } else {
+            // Seed initial sample applications
             SAMPLE_APPS.forEach((app) => {
               setDoc(doc(db, 'users', user.uid, 'applications', app.id), sanitizeForFirestore(app));
             });
@@ -267,6 +268,7 @@ export default function App() {
   }, []);
 
   const recalculateSla = (job: JobApplication): JobApplication => {
+    // If job has moved to interview or closed, SLA breach is completely removed
     if (job.stage === 'interview' || job.stage === 'closed') {
       return { ...job, slaStatus: 'green' };
     }
@@ -290,34 +292,23 @@ export default function App() {
   };
 
   const handleSaveNewJob = async (newJob: JobApplication, newContactToCreate?: Omit<Contact, 'id'>) => {
-    let cleanJob = sanitizeForFirestore(newJob);
-
-    // If a new contact was created during intake, ensure its ID is assigned and linked to the application
-    if (newContactToCreate && newContactToCreate.name?.trim()) {
-      const contactId = `contact-${Date.now()}`;
-      const contactObj: Contact = {
-        ...newContactToCreate,
-        id: contactId,
-        organization: newContactToCreate.organization || newJob.organization
-      };
-
-      // Link application to contact
-      cleanJob.associatedContactId = contactId;
-      cleanJob.hiringManagerName = contactObj.name;
-      cleanJob.networkingStatus = 'contact_identified';
-
-      // Update local contacts
-      setContacts((prev) => [contactObj, ...prev]);
-
-      if (userId) {
-        await setDoc(doc(db, 'users', userId, 'contacts', contactObj.id), sanitizeForFirestore(contactObj), { merge: true });
-      }
-    }
-
+    // Sanitize before local and cloud state to avoid losing tiles on undefined values
+    const cleanJob = sanitizeForFirestore(newJob);
     setApplications((prev) => [cleanJob, ...prev]);
 
     if (userId) {
       await setDoc(doc(db, 'users', userId, 'applications', cleanJob.id), cleanJob, { merge: true });
+    }
+
+    if (newContactToCreate) {
+      const contactObj: Contact = {
+        ...newContactToCreate,
+        id: `contact-${Date.now()}`
+      };
+      setContacts((prev) => [contactObj, ...prev]);
+      if (userId) {
+        await setDoc(doc(db, 'users', userId, 'contacts', contactObj.id), sanitizeForFirestore(contactObj), { merge: true });
+      }
     }
 
     showToast(`Role "${cleanJob.title}" added to Intake!`);
@@ -336,6 +327,7 @@ export default function App() {
   const handleAdvanceStage = (job: JobApplication, nextStage: PipelineStage) => {
     const updates: Partial<JobApplication> = { stage: nextStage };
     
+    // When moved to interview or closed, remove and clear SLA breached status
     if (nextStage === 'interview' || nextStage === 'closed') {
       updates.slaStatus = 'green';
     } else if (nextStage === 'submitted' && !job.submittedDate) {
@@ -409,7 +401,7 @@ export default function App() {
     const cleanContact = sanitizeForFirestore(contact);
     setContacts((prev) => prev.map((c) => (c.id === cleanContact.id ? cleanContact : c)));
     if (userId) {
-      await setDoc(doc(db, 'users', userId, 'contacts', contact.id), cleanContact, { merge: true });
+      await setDoc(doc(db, 'users', userId, 'contacts', cleanContact.id), cleanContact, { merge: true });
     }
   };
 
@@ -499,7 +491,6 @@ export default function App() {
               onExportToGoogleSheets={handleExportToGoogleSheets}
               onAddToGoogleCalendar={handleAddToGoogleCalendar}
               onEditContactNotes={(job) => setContactNotesJob(job)}
-              onOpenReviewMatch={(job) => setSelectedJob(job)}
             />
           </div>
         )}
@@ -538,11 +529,6 @@ export default function App() {
           job={contactNotesJob}
           contacts={contacts}
           onClose={() => setContactNotesJob(null)}
-          onBackToStageTile={() => {
-            const current = contactNotesJob;
-            setContactNotesJob(null);
-            setSelectedJob(applications.find((a) => a.id === current.id) || current);
-          }}
           onSaveJobNotes={handleSaveContactNotes}
           onUpdateContactNotes={handleUpdateSpecificContactNotes}
           onLinkContactToJob={(jobId, contactId) => {
@@ -566,16 +552,12 @@ export default function App() {
         />
       )}
 
-      {/* Detailed Role Overview with Full Editability, Contacts Management, and Competency Radar */}
+      {/* Detailed Role Overview with Full Editability */}
       {selectedJob && (
         <JobDetailModal
           job={selectedJob}
-          contacts={contacts}
-          masterResume={profile.masterResumeText}
           onClose={() => setSelectedJob(null)}
           onSaveJobUpdates={(updated) => handleUpdateJob(selectedJob.id, updated)}
-          onSaveContactNotes={handleSaveContactNotes}
-          onUpdateSpecificContact={handleUpdateContact}
           onOpenTailor={() => { setTailorJob(selectedJob); setSelectedJob(null); }}
           onOpenOutreach={() => { setOutreachJob(selectedJob); setSelectedJob(null); }}
           onOpenInterview={() => { setInterviewJob(selectedJob); setSelectedJob(null); }}
@@ -588,11 +570,6 @@ export default function App() {
           job={tailorJob}
           masterResume={profile.masterResumeText}
           onClose={() => setTailorJob(null)}
-          onBackToStageTile={() => {
-            const current = tailorJob;
-            setTailorJob(null);
-            setSelectedJob(applications.find((a) => a.id === current.id) || current);
-          }}
           onSaveCustomizations={(revisions, missingGaps, docUrl, atsAnalysis) => {
             handleUpdateJob(tailorJob.id, {
               resumeCustomizations: revisions,
@@ -611,11 +588,6 @@ export default function App() {
           job={outreachJob}
           contacts={contacts}
           onClose={() => setOutreachJob(null)}
-          onBackToStageTile={() => {
-            const current = outreachJob;
-            setOutreachJob(null);
-            setSelectedJob(applications.find((a) => a.id === current.id) || current);
-          }}
           onUpdateJob={(updated) => handleUpdateJob(outreachJob.id, updated)}
         />
       )}
@@ -625,11 +597,6 @@ export default function App() {
           job={interviewJob}
           masterResume={profile.masterResumeText}
           onClose={() => setInterviewJob(null)}
-          onBackToStageTile={() => {
-            const current = interviewJob;
-            setInterviewJob(null);
-            setSelectedJob(applications.find((a) => a.id === current.id) || current);
-          }}
           onSaveInterviewData={(stories, sheetUrl, critiques) => {
             handleUpdateJob(interviewJob.id, {
               starStories: stories,
@@ -646,11 +613,6 @@ export default function App() {
         <ClosePostMortemModal
           job={closeRetroJob}
           onClose={() => setCloseRetroJob(null)}
-          onBackToStageTile={() => {
-            const current = closeRetroJob;
-            setCloseRetroJob(null);
-            setSelectedJob(applications.find((a) => a.id === current.id) || current);
-          }}
           onFinalizeClosure={(outcome, userNotes, missedGaps, synthesizedLearning, offerDetails) => {
             handleFinalizeClosure(
               closeRetroJob.id,
