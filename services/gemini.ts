@@ -35,17 +35,8 @@ export async function extractJobPostingData(rawText: string) {
   if (isLikelyUrl) {
     try {
       const prompt = `Perform a search to find details for this job posting URL: "${trimmed}".
-Identify and extract:
-1. Job Title
-2. Company or Organization
-3. Location
-4. Salary range or expected compensation
-5. Key requirements / tech stack
-6. Estimated industry (e.g. Fintech, Enterprise SaaS, HealthTech)
-7. Full job description summary (responsibilities & requirements)
-
-Format your response strictly as a JSON codeblock with keys:
-"title", "organization", "location", "salaryRange", "keyRequirements", "industry", "cleanedJobDescription"`;
+Identify and extract: title, organization, location, salaryRange, keyRequirements, industry, cleanedJobDescription.
+Format as a JSON codeblock.`;
 
       const searchResponse = await ai.models.generateContent({
         model: 'gemini-2.5-flash',
@@ -76,19 +67,11 @@ Format your response strictly as a JSON codeblock with keys:
     }
   }
 
-  const prompt = `You are an automated job parser. Extract clean, comprehensive details from this job posting or text:
+  const prompt = `Extract clean details from this job text:
 """
 ${trimmed.slice(0, 6000)}
 """
-
-Extract:
-- title: Normalized job title (e.g. "Senior Frontend Architect", "Staff Software Engineer")
-- organization: Company or hiring organization name
-- location: Location or remote status
-- salaryRange: Mentioned salary or compensation range (or null if unspecified)
-- keyRequirements: Array of top 5 required technical skills or core domain competencies
-- industry: Estimated industry (e.g. Fintech, Enterprise SaaS, Developer Tools, E-commerce, HealthTech)
-- cleanedJobDescription: Cleaned and structured text of responsibilities, requirements, and team context`;
+Return JSON with title, organization, location, salaryRange, keyRequirements, industry, cleanedJobDescription.`;
 
   try {
     const response = await ai.models.generateContent({
@@ -118,7 +101,7 @@ Extract:
       organization: parsed.organization || 'Hiring Organization',
       location: parsed.location || 'Remote',
       salaryRange: parsed.salaryRange || '',
-      keyRequirements: parsed.keyRequirements || ['Technical Architecture', 'Clean Code', 'Collaboration'],
+      keyRequirements: parsed.keyRequirements || ['Technical Architecture', 'Clean Code'],
       industry: parsed.industry || 'Technology',
       cleanedJobDescription: parsed.cleanedJobDescription || trimmed,
       portal,
@@ -130,7 +113,7 @@ Extract:
       organization: 'Tech Innovators Inc',
       location: 'Remote',
       salaryRange: '$160,000 - $190,000',
-      keyRequirements: ['React/TypeScript', 'Cloud Architecture', 'Distributed Systems'],
+      keyRequirements: ['React/TypeScript', 'Cloud Architecture'],
       industry: 'Enterprise SaaS',
       cleanedJobDescription: trimmed,
       portal,
@@ -141,20 +124,7 @@ Extract:
 
 export async function analyzeJobIntake(jobTitle: string, company: string, jdText: string, resumeText: string) {
   const ai = getAiClient();
-  const prompt = `Analyze this job description against the candidate's master resume.
-Job Title: ${jobTitle}
-Company: ${company}
-Job Description:
-"""
-${jdText.slice(0, 3000)}
-"""
-
-Candidate Resume:
-"""
-${resumeText.slice(0, 2500)}
-"""
-
-Output JSON containing matchScore, priority, keyRequirements, missingDealbreakers, extractedHiringManagerRole, and radarBenchmarks.`;
+  const prompt = `Analyze JD against resume for ${jobTitle} at ${company}. Return matchScore, priority, keyRequirements, missingDealbreakers, extractedHiringManagerRole, radarBenchmarks.`;
 
   try {
     const response = await ai.models.generateContent({
@@ -194,14 +164,14 @@ Output JSON containing matchScore, priority, keyRequirements, missingDealbreaker
     return {
       matchScore: 82,
       priority: 'high',
-      keyRequirements: ['System Architecture', 'React & TypeScript', 'Cross-functional Collaboration', 'Mentorship'],
-      missingDealbreakers: ['Enterprise SOC2 direct experience', 'Distributed in-memory caching'],
-      extractedHiringManagerRole: 'VP of Engineering / Hiring Lead',
+      keyRequirements: ['System Architecture', 'React & TypeScript', 'Collaboration'],
+      missingDealbreakers: ['Enterprise SOC2 experience'],
+      extractedHiringManagerRole: 'VP of Engineering',
       radarBenchmarks: [
-        { competency: 'System Architecture', candidateScore: 85, requiredBenchmark: 90, gapWarning: 'JD demands multi-region active-active deployment experience' },
+        { competency: 'System Architecture', candidateScore: 85, requiredBenchmark: 90, gapWarning: 'JD demands active-active deployment experience' },
         { competency: 'Hands-on Coding', candidateScore: 92, requiredBenchmark: 85, gapWarning: '' },
-        { competency: 'Leadership', candidateScore: 78, requiredBenchmark: 80, gapWarning: 'Staff-level cross-org committee participation needed' },
-        { competency: 'Domain Knowledge', candidateScore: 72, requiredBenchmark: 85, gapWarning: 'Financial transaction reconciliation knowledge missing' },
+        { competency: 'Leadership', candidateScore: 78, requiredBenchmark: 80, gapWarning: 'Staff-level committee experience needed' },
+        { competency: 'Domain Knowledge', candidateScore: 72, requiredBenchmark: 85, gapWarning: 'Financial reconciliation gap' },
         { competency: 'Communication', candidateScore: 90, requiredBenchmark: 85, gapWarning: '' }
       ]
     };
@@ -291,17 +261,17 @@ Bullets: ${resumeBullets.join('\n')}`;
   } catch (err) {
     return {
       passScore: 84,
-      matchedKeywords: ['TypeScript', 'Micro-frontends', 'State Management', 'CI/CD Pipelines'],
-      missingKeywords: ['Observability / Datadog', 'Kubernetes Helm', 'Terraform Cloud'],
+      matchedKeywords: ['TypeScript', 'Micro-frontends', 'State Management'],
+      missingKeywords: ['Observability / Datadog', 'Kubernetes Helm'],
       readabilityScore: 92,
-      recommendations: ['Quantify telemetry reduction percentages in bullet 2', 'Add mention of distributed tracing if applicable']
+      recommendations: ['Quantify telemetry reduction in bullet 2']
     };
   }
 }
 
 export async function generateTwentyWordPitches(jobTitle: string, company: string, contactRole: string, keySkill: string): Promise<string[]> {
   const ai = getAiClient();
-  const prompt = `Write 4 distinct outreach snaps under 20 words for ${jobTitle} at ${company} highlighting ${keySkill}.`;
+  const prompt = `Write 4 distinct outreach snaps strictly under 20 words for ${jobTitle} at ${company} highlighting ${keySkill}.`;
 
   try {
     const response = await ai.models.generateContent({
@@ -320,9 +290,7 @@ export async function generateTwentyWordPitches(jobTitle: string, company: strin
   } catch (err) {
     return [
       `Hi! Saw ${company}'s ${jobTitle} opening. Scaled high-traffic systems delivering 99.9% uptime. Would love 3 mins to connect!`,
-      `Excited by ${company}'s mission. Built products scaling to 500k users. Can I share one quick relevant architecture win?`,
-      `Hi! Quick note regarding ${jobTitle}—I specialize in rapid feature velocity and reliability. Are you open to a brief chat?`,
-      `Observed your team's expansion in tech. Brought 40% performance gains in my prior role. Let's briefly connect!`
+      `Excited by ${company}'s mission. Built products scaling to 500k users. Can I share one quick relevant architecture win?`
     ];
   }
 }
@@ -351,8 +319,8 @@ export async function generateReferralPack(candidateName: string, roleTitle: str
     return JSON.parse(response.text || '{}');
   } catch (err) {
     return {
-      forwardableBlurb: `${candidateName} is an accomplished technical lead with 8+ years scaling real-time web architectures and enterprise design systems. In previous leadership roles, they directed systems handling 400k+ active sessions at 99.99% reliability while reducing team defect rates by 35%. Exceptional culture add with strong mentorship and cross-functional alignment.`,
-      messageText: `Hi! Hope you're doing well. I noticed ${companyName}'s opening for ${roleTitle} and my experience in real-time systems aligns strongly with the team's mission. Would you be open to submitting an internal referral? Happy to share any additional details!`
+      forwardableBlurb: `${candidateName} is an accomplished technical lead with 8+ years scaling real-time web architectures and enterprise design systems. In previous leadership roles, they directed systems handling 400k+ active sessions at 99.99% reliability while reducing team defect rates by 35%.`,
+      messageText: `Hi! Hope you're doing well. I noticed ${companyName}'s opening for ${roleTitle} and my experience in real-time systems aligns strongly with the team's mission. Would you be open to submitting an internal referral?`
     };
   }
 }
@@ -385,14 +353,11 @@ export async function fetchCompanyDossier(companyName: string, roleTitle: string
       summary: rawText.slice(0, 600) || `${companyName} continues rapid scale and focus on efficiency.`,
       recentHeadlines: [
         `Expanded engineering initiatives in enterprise cloud solutions`,
-        `Q4 product release focused on developer velocity and real-time collaboration`,
-        `Executive leadership emphasizes reliability and international expansion`
+        `Q4 product release focused on developer velocity and real-time collaboration`
       ],
-      executiveFocus: `Key priorities center around infrastructure modernization, customer retention, and AI-assisted workflow integration.`,
+      executiveFocus: 'Key priorities center around infrastructure modernization and user trust.',
       strategicQuestions: [
-        `How is the engineering team currently balancing technical debt reduction with the accelerated rollout of ${companyName}'s latest core features?`,
-        `With recent market focus on scale, what are the primary architectural bottlenecks your team anticipates over the next 12 months?`,
-        `How do engineering teams at ${companyName} evaluate developer satisfaction and release velocity across cross-functional pods?`
+        `How is the engineering team currently balancing technical debt reduction with the accelerated rollout of ${companyName}'s latest core features?`
       ],
       sourceUrls,
       fetchedAt: new Date().toISOString()
@@ -400,15 +365,9 @@ export async function fetchCompanyDossier(companyName: string, roleTitle: string
   } catch (err) {
     return {
       summary: `${companyName} is a high-growth technology organization renowned for innovative product delivery.`,
-      recentHeadlines: [
-        `Major platform performance and infrastructure milestones reached`,
-        `New leadership and strategic vision for product expansion`
-      ],
+      recentHeadlines: [`Major platform performance and infrastructure milestones reached`],
       executiveFocus: 'Scalability, user trust, and sub-second latency across global regions.',
-      strategicQuestions: [
-        `What does success look like in the first 90 days for this role given current company goals?`,
-        `What are the biggest technical risks the team is tackling right now?`
-      ],
+      strategicQuestions: [`What does success look like in the first 90 days for this role?`],
       sourceUrls: [{ title: `${companyName} Careers & News`, url: 'https://www.google.com' }],
       fetchedAt: new Date().toISOString()
     };
