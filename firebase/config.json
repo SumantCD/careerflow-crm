@@ -1,0 +1,12 @@
+{
+  "webAppConfig": {
+    "projectId": "careerflow-crm",
+    "appId": "1:198602318015:web:9277d152182ff12d25a60a",
+    "apiKey": "AIzaSyCItvAcxcmdprHf1r6CGEvuWJUZinHezPw",
+    "authDomain": "careerflow-crm.firebaseapp.com",
+    "storageBucket": "careerflow-crm.firebasestorage.app",
+    "messagingSenderId": "198602318015",
+    "measurementId": "G-X13HE2MJMP"
+  },
+  "databaseId": "app-builder-e21886df"
+}
