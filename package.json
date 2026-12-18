@@ -4,8 +4,10 @@
   "description": "Enterprise-grade Job Application CRM with AI pipeline, voice mock interview coach, and Google Docs workflow",
   "main": "index.tsx",
   "scripts": {
-    "start": "serve .",
-    "build": "echo 'Built successfully'"
+    "dev": "vite",
+    "start": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
   },
   "dependencies": {
     "@google/genai": "^2.31.0",
@@ -14,5 +16,18 @@
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "recharts": "^3.10.1"
-  }
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  },
+  "keywords": [
+    "careerflow",
+    "crm",
+    "job-tracker",
+    "gemini-ai",
+    "interview-prep",
+    "react"
+  ],
+  "author": "CareerFlow CRM",
+  "license": "MIT"
 }
