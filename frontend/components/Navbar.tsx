@@ -5,7 +5,6 @@ import {
   BarChart3, 
   Plus, 
   Compass,
-  UploadCloud,
   FileText
 } from 'lucide-react';
 
@@ -41,9 +40,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="font-extrabold text-lg text-slate-900 tracking-tight">CareerFlow</span>
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 uppercase tracking-wider">CRM</span>
               </div>
-              <p className="text-xs text-slate-500 font-medium hidden sm:block">
-                Application Workflow & Intelligence
-              </p>
+              <p className="text-xs text-slate-500 hidden sm:block">End-to-End Application SLA & Intelligence</p>
             </div>
           </div>
 
@@ -73,7 +70,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }`}
             >
               <Users className="w-4 h-4" />
-              Contacts
+              Company Contacts
             </button>
 
             <button
@@ -85,7 +82,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }`}
             >
               <BarChart3 className="w-4 h-4" />
-              Analytics
+              SLA & Funnel
               {slaBreachCount > 0 && (
                 <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
               )}
@@ -97,36 +94,28 @@ export const Navbar: React.FC<NavbarProps> = ({
             {slaBreachCount > 0 && (
               <div className="hidden lg:flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
                 <span className="w-2 h-2 rounded-full bg-rose-500" />
-                Alert
+                {slaBreachCount} {slaBreachCount === 1 ? 'SLA Alert' : 'SLA Alerts'}
               </div>
             )}
 
-            {/* Sleek Minimal Upload Resume Icon with Hover Tooltip */}
-            <div className="relative group">
-              <button
-                onClick={onOpenResumeEditor}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-indigo-300 bg-slate-50 hover:bg-indigo-50/60 text-slate-700 hover:text-indigo-700 transition-all shadow-sm"
-                aria-label="Upload / Edit Baseline Resume"
-              >
-                <UploadCloud className="w-4 h-4 text-indigo-600 group-hover:scale-110 transition-transform" />
-                <span className="text-[11px] font-semibold hidden sm:inline">Resume</span>
-              </button>
+            {/* Baseline Resume Trigger Button */}
+            <button
+              onClick={onOpenResumeEditor}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold border border-slate-300 shadow-sm transition-all"
+              title="Edit your master baseline resume for accurate AI role matching"
+            >
+              <FileText className="w-4 h-4 text-indigo-600" />
+              <span className="hidden sm:inline">Baseline Resume</span>
+              <span className="sm:hidden">Resume</span>
+            </button>
 
-              {/* Hover Tooltip View */}
-              <div className="absolute right-0 top-full mt-1.5 hidden group-hover:flex flex-col items-center z-50 pointer-events-none">
-                <div className="bg-slate-900 text-white text-[11px] font-medium py-1 px-2.5 rounded-lg shadow-lg whitespace-nowrap">
-                  Upload & Edit Master Baseline Resume
-                </div>
-              </div>
-            </div>
-
-            {/* Add Role CTA Button */}
             <button
               onClick={onOpenNewJob}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm shadow-indigo-300 transition-all active:scale-95"
+              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm shadow-indigo-300 transition-all active:scale-95"
             >
               <Plus className="w-4 h-4" />
-              <span>Add Role</span>
+              <span className="hidden sm:inline">Intake Job</span>
+              <span className="sm:hidden">Intake</span>
             </button>
           </div>
 
