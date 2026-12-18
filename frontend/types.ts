@@ -26,7 +26,6 @@ export interface Contact {
   role: string;
   organization: string;
   email?: string;
-  phone?: string;
   linkedinUrl?: string;
   type: 'recruiter' | 'hiring_manager' | 'peer' | 'referrer' | 'friend';
   status: 'to_contact' | 'contacted' | 'responsive' | 'unresponsive';
